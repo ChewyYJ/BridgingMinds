@@ -1,0 +1,23 @@
+{
+  "generator": "Built-in image_gen",
+  "assets": [
+    {
+      "id": "sandwich",
+      "prompt": "Use case stylized-concept. Single pixel-art food inventory sprite for a cosy professional learning game. Crisp visible square pixels, warm muted palette with tasteful colourful food accents, subtle 3/4 top-down view, entire object centered filling 80% of square canvas. Transparent background, no scene, no text, no faces, no utensils, no halo or cast shadow outside object. Readable at 68px. Two triangular toasted sandwiches with green lettuce, red tomato and cheese, on a small ivory plate.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-0128ecc9-eaad-4986-acab-04103822e2d3.png",
+      "file": "sandwich.png"
+    },
+    {
+      "id": "fruit-bowl",
+      "prompt": "Use case stylized-concept. Single pixel-art food inventory sprite for a cosy professional learning game. Crisp visible square pixels, warm muted palette with tasteful colourful food accents, subtle 3/4 top-down view, entire object centered filling 80% of square canvas. Transparent background, no scene, no text, no faces, no utensils, no halo or cast shadow outside object. Readable at 68px. Small ivory ceramic bowl filled with strawberries, orange wedges, kiwi and blueberries, colourful distinct pieces.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-e1aeee5c-7fe3-4dbd-abbe-cacb8b6d5e93.png",
+      "file": "fruit-bowl.png"
+    },
+    {
+      "id": "pancakes",
+      "prompt": "Use case stylized-concept. Single pixel-art food inventory sprite for a cosy professional learning game. Crisp visible square pixels, warm muted palette with tasteful colourful food accents, subtle 3/4 top-down view, entire object centered filling 80% of square canvas. Transparent background, no scene, no text, no faces, no utensils, no halo or cast shadow outside object. Readable at 68px. Three golden fluffy pancakes stacked on small ivory plate, small pat of butter, amber syrup and two blueberries.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-a99d33b1-81d5-465f-8a17-ce150ea10647.png",
+      "file": "pancakes.png"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "generator": "Built-in image_gen",
+  "assets": [
+    {
+      "id": "moon-jelly",
+      "prompt": "Use case: stylized-concept. A single reusable game sprite for BridgingMinds pixel aquarium. Detailed crisp pixel art made of clearly visible square pixels, restrained 16-bit palette and stepped outlines, attractive collectible with readable silhouette at 100px. Entire creature centered filling 85% of canvas, no cropped fins or tentacles. Transparent background with clean alpha. No scene, water, floor, text, border, labels, UI, or cast shadow. Rare premium luminous jellyfish, upright bell facing viewer, translucent lavender bell with bright cyan radial lines and small star-like dots, long trailing curling pink and cyan tentacles, bright bioluminescent rim. Subtle localized glow only around creature, transparent elsewhere. Elegant, not scary.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-7bc0cb80-58bf-4caa-a98b-96350178bd2a.png",
+      "file": "moon-jelly.png"
+    },
+    {
+      "id": "star-puffer",
+      "prompt": "Use case: stylized-concept. A single reusable game sprite for BridgingMinds pixel aquarium. Detailed crisp pixel art made of clearly visible square pixels, restrained 16-bit palette and stepped outlines, attractive collectible with readable silhouette at 100px. Entire creature centered filling 85% of canvas, no cropped fins or tentacles. Transparent background with clean alpha. No scene, water, floor, text, border, labels, UI, or cast shadow. Rare premium glowing spotted pufferfish swimming RIGHT in side profile, round golden cream body, teal dorsal colouring with bold dark round leopard spots, little triangular spines, tiny peach fins, expressive glossy eye, subtle golden bioluminescent edges. Rounded cute silhouette but detailed professional pixel art. Transparent elsewhere.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-f4ef0b03-3033-490b-b2aa-6b23b4da5dba.png",
+      "file": "star-puffer.png"
+    },
+    {
+      "id": "clownfish",
+      "prompt": "Use case: stylized-concept. A single reusable game sprite for BridgingMinds pixel aquarium. Detailed crisp pixel art made of clearly visible square pixels, restrained 16-bit palette and stepped outlines, attractive collectible with readable silhouette at 100px. Entire creature centered filling 85% of canvas, no cropped fins or tentacles. Transparent background with clean alpha. No scene, water, floor, text, border, labels, UI, or cast shadow. Orange clownfish swimming RIGHT in side profile, three strong white vertical bands edged charcoal, orange fins with dark tips and fine pixel ray lines, playful distinctive oval silhouette. No glow.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-27038483-eda2-483f-b3f6-c3b7cf5be599.png",
+      "file": "clownfish.png"
+    },
+    {
+      "id": "spotted-danio",
+      "prompt": "Use case: stylized-concept. A single reusable game sprite for BridgingMinds pixel aquarium. Detailed crisp pixel art made of clearly visible square pixels, restrained 16-bit palette and stepped outlines, attractive collectible with readable silhouette at 100px. Entire creature centered filling 85% of canvas, no cropped fins or tentacles. Transparent background with clean alpha. No scene, water, floor, text, border, labels, UI, or cast shadow. Slim turquoise blue spotted danio swimming RIGHT in side profile, orderly rows of large midnight navy dots along gold and teal body, yellow dorsal fin and forked blue tail with fine stripe details. Readable pattern, no glow.",
+      "source": "/Users/oliviachew/.codex/generated_images/01a19f95-b3aa-73c0-bf0b-398df5234b47/exec-e5d22d3a-2714-4345-8156-261d9508949e.png",
+      "file": "spotted-danio.png"
+    }
+  ]
+}

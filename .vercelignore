@@ -1,0 +1,33 @@
+# Keep deployments scoped to application source, never local accounts or recordings.
+.git
+.vercel
+.codex
+.env*
+**/.env*
+data/
+**/*.sqlite*
+**/*.db
+**/*.db-*
+**/*.log
+**/*.pem
+**/*.key
+**/*.p12
+**/*.p8
+**/*.jks
+**/*.mobileprovision
+node_modules/
+.expo/
+dist/
+dist-native/
+web-build/
+ios/
+android/
+test-results/
+playwright-report/
+tests/
+docs/
+AGENTS.md
+.DS_Store
+
+# Local Sites publishing checkout
+sites/
