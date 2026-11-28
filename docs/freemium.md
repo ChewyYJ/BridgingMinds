@@ -1,0 +1,33 @@
+# User-testing allowances
+
+Free accounts receive 2 AI practice assessments and 1 debate per Singapore service day. Live voice debates stop after at most 120 seconds. Read Aloud and Spin & Speak share the assessment allowance; text and voice debate share the debate allowance. Reading, self-review, recordings already saved, rooms, and existing feedback remain accessible when AI capacity is exhausted.
+
+Registered accounts are required before dispatching paid provider requests. Guest previews cannot spend provider credits. The account ID owns its counters: editing a profile, timezone, or plan-looking field cannot refresh an allowance. Signup/login throttles and service-wide budgets also remain in force.
+
+| Daily limit | Free | Pro |
+| --- | ---: | ---: |
+| AI practice assessments | 2 | 10 |
+| Debates | 1 | 3 |
+| Maximum seconds per live debate | 120 | 180 |
+| Total live voice seconds reserved | 120 | 540 |
+| Optional coach requests | 2 | 10 |
+| Transcriptions | 3 | 15 |
+| New example readings | 1 | 5 |
+| Generated speech characters | 3,000 | 15,000 |
+| AI model request units | 12 | 60 |
+
+These are admission limits, not measured learning targets or dollar guarantees. Pro is bounded too. Entitlements are read only from the server-owned `plan_entitlements` table and expire at `valid_until`; profile fields cannot grant Pro. Payment checkout and automatic subscription activation require the separately provisioned Stripe integration. Until it is connected, all ordinary users remain Free and the app offers no working purchase button.
+
+## Service-wide protection
+
+`AI_DAILY_REQUEST_LIMIT` defaults to **40** model request units per day across all users. A full debate review reserves three units before the judge starts, covering its two or three model calls. Inworld live sessions have a separate `PILOT_DAILY_VOICE_SECONDS` cap of **1,200 seconds** (20 minutes reserved per day). `PILOT_DAILY_TTS_CHARACTERS` defaults to **20,000 characters**. These controls bound admitted workload; provider pricing, failed requests and hangup/network behavior can affect actual charges. Provider-side spending limits are an additional independent control.
+
+Counters and feature reservations are persisted in PostgreSQL, transactionally checked, and shared across server instances. They reset at **00:00 Asia/Singapore** and do not follow the user's editable timezone. A service-cap rejection rolls back the associated user counters. Successful cached responses and already-generated reading audio require no new quota. Once a provider request is dispatched, the request/character budget remains spent even if the provider fails; retrying the same assessment reuses the practice slot but spends another bounded request unit. A voice start reserves its full allowed duration, including a failed connection attempt, to avoid repeated setup attempts escaping the cost cap. Daily habits and rewards still require the existing validated completions.
+
+The plan policy replaces legacy five-per-week and daily-speaking provider allowances when enabled. Constructor-only `enforcePlanLimits` controls isolated tests; it is never accepted in a request. Offline provider-free fixtures retain their previous behavior. Hosted deployments enable plan limits automatically; local development does too when real provider keys are loaded.
+
+## Persistence and rollout
+
+Apply `202611290001_plan_limits.sql` before shipping this code. Both new tables have RLS and revoke browser-role access. Account deletion cascades their user-owned rows. Existing sessions, attempts, and recordings are preserved.
+
+Tests cover concurrent admission, restart durability, the Singapore reset boundary, guest blocking, server-owned/expired Pro grants, weighted global budgets, TTS retries, provider dispatch denial, and profile-based upgrade attempts. All provider calls in these tests are offline fixtures.

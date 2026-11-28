@@ -1,3 +1,4 @@
+import { PlanAllowance } from "../components/PlanAllowance";
 import React, { useEffect, useState } from "react";
 import { View, Text, Switch, Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
@@ -124,6 +125,7 @@ export function Settings({
       <View style={{ gap: 8 }}>
         <Text style={T.title}>Settings</Text>
       </View>
+      <PlanAllowance plan={state.plan} />
       <ErrorNote message={error} />
       {!!notice && (
         <Card style={{ backgroundColor: C.sage, padding: 16 }}>

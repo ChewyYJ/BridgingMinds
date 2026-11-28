@@ -144,7 +144,16 @@ export interface JournalEntry {
   body: string;
   createdAt: string;
 }
+export interface PlanAllowance {
+  tier: "free" | "pro";
+  enabled: boolean;
+  accountRequired: boolean;
+  resetsAt: string;
+  limits: { feedback: number; debates: number; voicePerCall: number };
+  remaining: { feedback: number; debates: number };
+}
 export interface AppState {
+  plan?: PlanAllowance;
   gamification?: import("../shared/gamification.mjs").GamificationSummary;
   dailyWorkout?: DailyWorkoutStatus | null;
   readAloudAttempts?: ReadAloudAttempt[];

@@ -216,8 +216,8 @@ export function createAIDebateService({ db, providerConfig, usage, audioRoutes, 
         await checkAudio(uid, session);
         let evaluation = session.internal.pendingEvaluation;
         if (!evaluation) {
-          if (provider.mode === 'openai') await usage?.allowRequest(uid, { sessionId: sid });
           const tooShort = realtime && (learnerTurns.filter(t => substantive(t.text)).length < 2 || !session.turns.some(t => t.speaker === 'ai'));
+          if (!tooShort && provider.mode === 'openai') await usage?.allowRequest(uid, { sessionId: sid, kind: 'debate_judge' });
           evaluation = tooShort ? { version:DEBATE_VERSION, provider:'local', uncertain:true, outcome:'draw', totals:{user:null,ai:null}, criteria:DEBATE_CRITERIA.map(c=>({key:c.key,label:c.label,user:{score:null,confidence:'low',evidence:[],strength:'',improvement:''},ai:{score:null,confidence:'low',evidence:[],strength:'',improvement:''}})), explanation:'There was not enough recorded conversation to assess this debate fairly.', strengths:[], improvements:['Try another debate and exchange a few points with your opponent.'], limitations:['No win or loss was assigned.'], judgedAt:instant() } : await provider.judge(session, now());
           if (realtime && session.realtime.interrupted) evaluation = { ...evaluation, uncertain:true, uncertaintyReasons: ['The live connection was interrupted, so the saved exchange may be incomplete.', ...(evaluation.uncertaintyReasons || [])], limitations:[...evaluation.limitations,'The live connection was interrupted; no competitive result is assigned.'] };
           if (authorize) await authorize();

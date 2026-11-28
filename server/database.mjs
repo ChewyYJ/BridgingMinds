@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { openPostgresDatabase } from "./postgres.mjs";
 import { GAMIFICATION_SCHEMA } from "./gamification-schema.mjs";
 import { AQUARIUM_SCHEMA } from "./aquarium-schema.mjs";
+import { PLAN_SCHEMA } from "./plan-schema.mjs";
 import { ROOM_SCHEMA } from "./room-schema.mjs";
 
 function openSqliteRaw(path) {
@@ -149,6 +150,7 @@ CREATE INDEX IF NOT EXISTS vocabulary_review_users ON vocabulary_reviews(user_id
   addColumn("practice_usage", "request_count", "INTEGER NOT NULL DEFAULT 0");
   db.exec(GAMIFICATION_SCHEMA);
   db.exec(ROOM_SCHEMA);
+  db.exec(PLAN_SCHEMA);
   db.exec(AQUARIUM_SCHEMA);
   return db;
 }
@@ -261,17 +263,17 @@ function withSharedOperations(db) {
       "UPDATE named_locks SET expires_at=? WHERE name=? AND token=? AND expires_at>?",
     ).run(instant + ttlMs, name, token, instant)).changes);
   };
-  db.consumeRateLimit = async (key, maximum, windowMs = 60000) => {
-    if (!key || !Number.isSafeInteger(maximum) || maximum < 1 || !Number.isSafeInteger(windowMs) || windowMs < 1)
+  db.consumeRateLimit = async (key, maximum, windowMs = 60000, units = 1) => {
+    if (!Number.isSafeInteger(units) || units < 1 || !key || !Number.isSafeInteger(maximum) || maximum < 1 || !Number.isSafeInteger(windowMs) || windowMs < 1)
       throw new TypeError("Invalid rate limit.");
     const instant = Date.now();
     const row = await db.prepare(`
-      INSERT INTO rate_limits(key,count,window_end) VALUES(?,1,?)
+      INSERT INTO rate_limits(key,count,window_end) VALUES(?,?,?)
       ON CONFLICT(key) DO UPDATE SET
-        count=CASE WHEN rate_limits.window_end<=? THEN 1 ELSE rate_limits.count+1 END,
+        count=CASE WHEN rate_limits.window_end<=? THEN excluded.count ELSE rate_limits.count+excluded.count END,
         window_end=CASE WHEN rate_limits.window_end<=? THEN excluded.window_end ELSE rate_limits.window_end END
       RETURNING count,window_end
-    `).get(key, instant + windowMs, instant, instant);
+    `).get(key, units, instant + windowMs, instant, instant);
     const allowed = Number(row.count) <= maximum;
     return { allowed, count: Number(row.count), resetAt: Number(row.window_end), retryAfterMs: allowed ? 0 : Math.max(0, Number(row.window_end) - instant) };
   };

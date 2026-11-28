@@ -21,13 +21,14 @@ export function createUsageService({
   enabled,
   dailyRequests = 100,
   clock = Date.now,
+  plans,
 }) {
   if (!Number.isSafeInteger(dailyRequests) || dailyRequests < 1)
     throw new TypeError("The daily AI request cap must be a positive integer.");
   const fail = (message) =>
     Object.assign(new Error(message), { status: 429, code: "usage_limit" });
-  const take = async (key, max, duration, message) => {
-    const result = await db.consumeRateLimit(key, max, duration);
+  const take = async (key, max, duration, message, units = 1) => {
+    const result = await db.consumeRateLimit(key, max, duration, units);
     if (!result.allowed)
       throw Object.assign(fail(message), { retryAfterMs: result.retryAfterMs });
   };
@@ -41,6 +42,10 @@ export function createUsageService({
     const owner = await db
       .prepare("SELECT profile FROM users WHERE id=?")
       .get(uid);
+    if (plans?.enabled) {
+      const plan = await plans.snapshot(uid);
+      return { limit: plan.limits.feedback, used: plan.used.feedback || 0, remaining: plan.remaining.feedback, resetsAt: plan.resetsAt, enabled, scope: "plan_daily", dailySpeakingIncluded: true };
+    }
     return {
       limit: 5,
       used: row.count,
@@ -110,7 +115,7 @@ export function createUsageService({
       .get(uid, sid);
     if (existing) return { daily: false };
     const usage = await snapshotAt(uid, instant);
-    if (!usage.remaining)
+    if (!usage.remaining && !plans?.enabled)
       throw fail(
         "You’ve used your 5 AI practices this week. Your allowance resets on Monday.",
       );
@@ -150,25 +155,28 @@ export function createUsageService({
       const admission = sessionId
         ? await reserveLocked(uid, sessionId, instant, { attemptId, kind })
         : null;
+      if (plans?.enabled) await plans.admitAI(uid, { sessionId, attemptId, kind });
       const week = practiceWeek(instant);
       // Cost budgets reset by the server's fixed service day. They do not move
       // when the learner changes time zone, and delayed jobs can recover on a
       // later service day while preserving their original XP receipt day.
       const day = new Date(instant + 8 * 3600000).toISOString().slice(0, 10);
-      if (kind === "speech") {
+      if (kind === "speech" && !plans?.enabled) {
         await take(
           `speech-week:${uid}:${week.start}`,
           10,
           8 * 86400000,
           "You’ve used this week’s optional acoustic assessment allowance. Self-review remains available.",
         );
-      } else if (kind === "transcription") {
+      } else if (kind === "transcription" && !plans?.enabled) {
         await take(
           `transcription-week:${uid}:${week.start}`,
           10,
           8 * 86400000,
           "You’ve used this week’s transcription allowance. You can still write your response.",
         );
+      } else if (plans?.enabled) {
+        // The plan service bounds all request kinds, including daily activities.
       } else if (admission?.daily) {
         const evaluation = kind === "evaluation";
         await take(
@@ -195,6 +203,7 @@ export function createUsageService({
         dailyRequests,
         2 * 86400000,
         "AI practice is at capacity today. Your work is saved; please try again tomorrow.",
+        kind === "debate_judge" ? 3 : 1,
       );
     });
   };

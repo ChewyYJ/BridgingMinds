@@ -19,6 +19,7 @@ import { createAudioStorage } from "./audio-storage.mjs";
 import { installAudioRoutes } from "./audio-routes.mjs";
 import { installReadingSpeech } from "./reading-speech-jobs.mjs";
 import { installReadingSample } from "./reading-sample.mjs";
+import { createPlanService } from "./plan-limits.mjs";
 import { createUsageService } from "./usage.mjs";
 import { createDailyWorkoutService } from "./daily-workout.mjs";
 import { createGamificationService } from "./gamification.mjs";
@@ -273,10 +274,18 @@ export function createApp(options = {}) {
   const timers = new Set();
   const workerScope = new AsyncResource("mindgarden-worker");
   const instanceOwner = id();
-  const usage = createUsageService({
+  const plans = createPlanService({
     db,
-    enabled: options.enforceUsageLimits ?? (cloud && Boolean(providerConfig.apiKey)),
-    dailyRequests: Number(process.env.AI_DAILY_REQUEST_LIMIT || 100),
+    enabled: options.enforcePlanLimits ?? Boolean(cloud || process.env.OPENAI_API_KEY || process.env.INWORLD_API_KEY || process.env.INWORLD_READING_API_KEY),
+    clock: options.usageClock || Date.now,
+    globalVoiceSeconds: Number(process.env.PILOT_DAILY_VOICE_SECONDS || 1200),
+    globalTtsCharacters: Number(process.env.PILOT_DAILY_TTS_CHARACTERS || 20000),
+  });
+  const usage = createUsageService({
+    plans,
+    db,
+    enabled: options.enforceUsageLimits ?? (plans.enabled || (cloud && Boolean(providerConfig.apiKey))),
+    dailyRequests: Number(process.env.AI_DAILY_REQUEST_LIMIT || 40),
     clock: options.usageClock || Date.now,
   });
   let closed = false;
@@ -644,6 +653,7 @@ export function createApp(options = {}) {
         },
         xp: progression.xp,
         usage: await usage.snapshot(uid),
+        plan: await plans.snapshot(uid),
       };
     });
   app.use(async (req, res, next) => {
@@ -1462,7 +1472,7 @@ export function createApp(options = {}) {
           if (attempt.evaluation) return;
           attempt.status = "failed";
           const visibleError =
-            error.code === "usage_limit"
+            (error.code === "usage_limit" || error.code?.startsWith("plan_"))
               ? {
                   message: error.message,
                   code: error.code,
@@ -1478,7 +1488,7 @@ export function createApp(options = {}) {
             )
             .run(
               visibleError.message,
-              ["provider_configuration", "usage_limit"].includes(error.code)
+              (["provider_configuration", "usage_limit"].includes(error.code) || error.code?.startsWith("plan_"))
                 ? 0
                 : 1,
               now(),
@@ -1814,8 +1824,8 @@ export function createApp(options = {}) {
   const debateService = installAIDebate({ app, db, wrap, providerConfig, usage, audioRoutes,
     resolveAuth, awardValidatedCompletion: awardCompletion, now: options.debateNow,
     providerRequest: options.debateProviderRequest, rewardPreview: gamification.rewardPreview("ai_debate") });
-  installInworldRealtime({ app, wrap, service: debateService, db, limit, ...options.inworldRealtime });
-  installDebateVoice({ app, wrap, service: debateService, db, limit, voice: options.inworldVoice });
+  installInworldRealtime({ app, wrap, service: debateService, db, limit, plans, ...options.inworldRealtime });
+  installDebateVoice({ app, wrap, service: debateService, db, limit, plans, voice: options.inworldVoice });
   app.get("/api/gamification", wrap(async (req, res) => res.json(await gamification.summary(req.userId))));
   app.all(["/api/aquarium", "/api/aquarium/*path"], wrap(async (_req, res) =>
     res.status(410).json({ error: "Aquarium has been retired. Use My Space to build your room.", code: "aquarium_retired" }),
@@ -1840,9 +1850,9 @@ export function createApp(options = {}) {
   app.use("/api/garden", (_req, res) => res.status(410).json({
     error: "The garden has retired. Your saved history is preserved; use your avatar and Coins instead.",
   }));
-  installReadingSample({ app, db, wrap, getAttempt, audioRoutes, audioStorage, limit, failure, options });
+  installReadingSample({ app, db, wrap, getAttempt, audioRoutes, audioStorage, limit, failure, options, plans });
   const readingSpeech = installReadingSpeech({ app, db, wrap, getAttempt, getUser, wordBloom,
-    audioRoutes, audioStorage, limit, cloud, options, daily: dailyWorkout });
+    audioRoutes, audioStorage, limit, cloud, options, plans, daily: dailyWorkout });
   installReadAloud({ app, db, wrap, mutate, getUser, daily: dailyWorkout,
     wordBloom, enqueueSpeech: readingSpeech.enqueue, acousticAvailable: readingSpeech.available, assertOwnAudio: audioRoutes.assertOwnAudio, failure, now: options.dailyNow });
   friends = installFriends(app, {
@@ -2520,10 +2530,11 @@ export function createApp(options = {}) {
         error.code || error.name || "internal_error",
       );
     res.status(error.status || 500).json({
-      ...(error.code?.startsWith("provider_") ||
+      ...(error.code?.startsWith("plan_") || error.code === "usage_limit" || error.code?.startsWith("provider_") ||
       error.code?.startsWith("guided_response_") || error.code?.startsWith("debate_") || error.code?.startsWith("room_") || error.code?.startsWith("aquarium_")
         ? {
             code: error.code,
+            ...(error.code?.startsWith("plan_") ? { feature: error.feature, resetsAt: error.resetsAt } : {}),
           }
         : {}),
       error: error.status

@@ -27,6 +27,7 @@ export function installReadingSpeech({
   audioStorage,
   limit,
   cloud,
+  plans,
   options = {},
 }) {
   const provider =
@@ -37,10 +38,11 @@ export function installReadingSpeech({
   const decode = options.decodeSpeechAudio || decodeSpeechAudio;
   const usage = createUsageService({
     db,
+    plans,
     enabled: true,
     dailyRequests:
       options.speechDailyRequestLimit ??
-      Number(process.env.AI_DAILY_REQUEST_LIMIT || 100),
+      Number(process.env.AI_DAILY_REQUEST_LIMIT || 40),
   });
   const owner = randomUUID(),
     active = new Map(),
@@ -116,7 +118,7 @@ export function installReadingSpeech({
       // Consent, ownership and retention may change while conversion is running.
       await consent(job.user_id);
       await audioRoutes.assertOwnAudio(attempt.audioId, job.user_id);
-      await usage.allowRequest(job.user_id, { kind: "speech" });
+      await usage.allowRequest(job.user_id, { kind: "speech", attemptId: attempt.id });
       const result = await provider.assess({
         pcm,
         referenceText: attempt.passage.text,
@@ -225,11 +227,11 @@ export function installReadingSpeech({
               "speech_decode_timeout",
               "speech_configuration",
               "invalid_speech_result",
-            ].includes(error.code)
+            ].includes(error.code) || error.code?.startsWith("plan_")
               ? error.code
               : "speech_provider";
             const message =
-              code === "usage_limit"
+              (code === "usage_limit" || code?.startsWith("plan_"))
                 ? error.message
                 : code === "speech_consent"
                   ? "Recording consent was withdrawn. No assessment was saved."
@@ -249,7 +251,7 @@ export function installReadingSpeech({
                       "usage_limit",
                       "speech_configuration",
                       "speech_decoder_unavailable",
-                    ].includes(code)
+                    ].includes(code) || code?.startsWith("plan_")
                       ? 0
                       : 1),
                   error: { code, message },

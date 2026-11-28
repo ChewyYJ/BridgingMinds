@@ -1,5 +1,7 @@
 # Daily speaking access and provider budgets
 
+**Current hosted policy:** the [Free/Pro pilot allowances](freemium.md) supersede the request counts below when plan limits are enabled. Daily speaking remains independent of legacy weekly optional slots, but paid provider calls now count toward the account’s daily plan and shared pilot budgets. The remainder documents the earlier policy and offline fixtures.
+
 Required daily Spin & Speak no longer consumes or depends on the five-per-week optional/classic AI-practice allowance. Read Aloud self-review remains available independently. This implements the advertised two-activity daily rule without relaxing provider cost limits or awarding duplicate progress.
 
 ## Admission rules

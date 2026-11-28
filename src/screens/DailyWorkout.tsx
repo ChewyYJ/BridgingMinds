@@ -1,3 +1,4 @@
+import { PlanAllowance } from "../components/PlanAllowance";
 import React, { useEffect, useRef, useState } from "react";
 import { READING_CRITERIA } from "../../shared/reading-rubric.mjs";
 import {
@@ -154,6 +155,7 @@ function ChallengeHub({
       <View style={{ flexDirection: wide ? "row" : "column", alignItems: "stretch", gap: 20 }}>
         <View style={{ flex: wide ? 1 : undefined, gap: 14, minWidth: 0 }}>
           {companion}
+          <PlanAllowance plan={state.plan} compact />
           <Card style={{ padding: 16, gap: 12 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
               <Text accessibilityRole="header" style={[T.h2, { fontSize: 20 }]}>Today’s practice</Text>

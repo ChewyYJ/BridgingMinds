@@ -106,6 +106,7 @@ export function installDebateVoice({
   service,
   db,
   limit,
+  plans,
   voice = createInworldVoice(),
 }) {
   // Small, temporary, owner-scoped cache. No voice recording is written to disk.
@@ -148,6 +149,7 @@ export function installDebateVoice({
         );
       try {
         await limit(`debate-voice:${req.userId}`, 40, 86400000);
+        await plans?.admitTts(req.userId, { resourceKey: turn.id, characters: turn.text.length });
         const audio = await voice.synthesize(turn.text, session.opponent.id);
         await service.get(req.userId, session.id); // Account/match may have been removed while generating.
         while (cache.size >= 24) cache.delete(cache.keys().next().value);

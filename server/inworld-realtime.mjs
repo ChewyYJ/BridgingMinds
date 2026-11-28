@@ -99,6 +99,7 @@ export function installInworldRealtime({
   service,
   db,
   limit,
+  plans,
   key = process.env.INWORLD_API_KEY,
   fetchImpl = fetch,
   Socket = WebSocket,
@@ -137,10 +138,10 @@ export function installInworldRealtime({
   }
   app.get(
     "/api/debate/realtime",
-    wrap(async (_req, res) =>
+    wrap(async (req, res) =>
       res
         .set("Cache-Control", "no-store")
-        .json({ available: !!key, durationSeconds }),
+        .json({ available: !!key, durationSeconds: await plans?.voiceDuration(req.userId, durationSeconds) ?? durationSeconds }),
     ),
   );
   app.get(
@@ -156,7 +157,7 @@ export function installInworldRealtime({
       const ice = await (await request("/v1/realtime/ice-servers")).json();
       res
         .set("Cache-Control", "no-store")
-        .json({ iceServers: ice.ice_servers || [], durationSeconds });
+        .json({ iceServers: ice.ice_servers || [], durationSeconds: await plans?.voiceDuration(req.userId, durationSeconds) ?? durationSeconds });
     }),
   );
   app.post(
@@ -189,10 +190,11 @@ export function installInworldRealtime({
         .get(uid);
       if (!JSON.parse(profile.profile).consent?.recording)
         throw fail(403, "Allow microphone use before starting a live debate.");
+      const callDurationSeconds = await plans?.voiceDuration(uid, durationSeconds) ?? durationSeconds;
       const lease = await db.acquireLease(
         `live-debate:${uid}`,
         sid,
-        (durationSeconds + 45) * 1000,
+        (callDurationSeconds + 45) * 1000,
       );
       if (!lease)
         throw fail(
@@ -228,6 +230,7 @@ export function installInworldRealtime({
       };
       try {
         await limit(`realtime-start:${uid}`, 12, 86400000);
+        await plans?.admitVoice(uid, sid, callDurationSeconds);
         const config = realtimeConfig(session);
         const call = await (
           await request("/v1/realtime/calls", {
@@ -243,7 +246,7 @@ export function installInworldRealtime({
         )
           throw fail(502, "The voice connection was incomplete. Please retry.");
         const endsAt = new Date(
-          Date.now() + durationSeconds * 1000,
+          Date.now() + callDurationSeconds * 1000,
         ).toISOString();
         await service.realtimeState(uid, sid, "start", { callId, endsAt });
         const collect = realtimeTranscript(callId);
@@ -306,7 +309,7 @@ export function installInworldRealtime({
         if (process.env.VERCEL) keepAlive(done);
         res
           .set("Cache-Control", "no-store")
-          .json({ sdp: call.sdp, endsAt, durationSeconds });
+          .json({ sdp: call.sdp, endsAt, durationSeconds: callDurationSeconds });
       } catch (e) {
         if (callId) {
           await stop(true).catch(() => undefined);
@@ -315,7 +318,7 @@ export function installInworldRealtime({
           await db.releaseLease(`live-debate:${uid}`, lease.token);
           resolveDone();
         }
-        throw e?.code === "debate_realtime"
+        throw (e?.code === "debate_realtime" || e?.code?.startsWith("plan_"))
           ? e
           : fail(502, "Live debate could not start. Please try again.");
       }
