@@ -4,6 +4,8 @@ Live app: https://bridgingminds-tau.vercel.app
 
 BridgingMinds runs its Expo web export and Express API on Vercel, with persistent PostgreSQL data and private recordings in Supabase. The active Vercel project is `bridgingminds` in `zhuwys-projects-37451b1d`. Deploy from this application directory, not the parent Git repository.
 
+The active Supabase project is **BridgingMinds** (`kocuremfsckdpzaqyshy`) in **bridgingminds.connect@gmail.com's Org**, hosted in Singapore (`ap-southeast-1`). This is a fresh database; accounts and recordings from the previous project are not copied. The current schema includes 12 migrations. The retired aquarium table is preserved in the private `retired_features` schema; aquarium endpoints return HTTP 410, and current account exports include room data.
+
 ## Runtime and persistence
 
 - `vercel.json` builds `dist` with Node 24, serves the web app through the SPA fallback, and routes `/api/*` and `/health` to `api/index.mjs`. Functions run in Singapore (`sin1`) with a 300-second limit.

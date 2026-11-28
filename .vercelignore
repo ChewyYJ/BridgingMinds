@@ -31,3 +31,8 @@ AGENTS.md
 
 # Local Sites publishing checkout
 sites/
+
+# Local production setup files and demo media
+.openai/
+artifacts/
+video/

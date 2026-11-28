@@ -22,7 +22,6 @@ import { installReadingSample } from "./reading-sample.mjs";
 import { createUsageService } from "./usage.mjs";
 import { createDailyWorkoutService } from "./daily-workout.mjs";
 import { createGamificationService } from "./gamification.mjs";
-import { createAquariumService } from "./aquarium.mjs";
 import { createRoomService } from "./room.mjs";
 import { installDebateVoice } from "./inworld-voice.mjs";
 import { installAIDebate } from "./ai-debate.mjs";
@@ -320,7 +319,6 @@ export function createApp(options = {}) {
     await db.prepare("SELECT * FROM users WHERE id=?").get(uid);
   const gamification = createGamificationService({ db, now: options.dailyNow });
   const room = createRoomService({ db, gamification, now: options.dailyNow });
-  const aquarium = createAquariumService({ db, gamification, now: options.dailyNow });
   const awardCompletion = gamification.awardValidatedCompletion;
   const dailyWorkout = createDailyWorkoutService({ db, now: options.dailyNow, awardCompletion, getProgression: gamification.summary });
   const wordBloom = createWordBloomService({ db, now: options.wordBloomNow || options.dailyNow, awardCompletion });
@@ -1819,11 +1817,9 @@ export function createApp(options = {}) {
   installInworldRealtime({ app, wrap, service: debateService, db, limit, ...options.inworldRealtime });
   installDebateVoice({ app, wrap, service: debateService, db, limit, voice: options.inworldVoice });
   app.get("/api/gamification", wrap(async (req, res) => res.json(await gamification.summary(req.userId))));
-  app.get("/api/aquarium", wrap(async (req, res) => res.json(await aquarium.summary(req.userId))));
-  app.post("/api/aquarium/purchase", wrap(async (req, res) => res.json(await aquarium.purchase(req.userId, req.body))));
-  app.put("/api/aquarium/layout", wrap(async (req, res) => res.json(await aquarium.saveLayout(req.userId, req.body))));
-  app.patch("/api/aquarium/fish", wrap(async (req, res) => res.json(await aquarium.updateFish(req.userId, req.body))));
-  app.post("/api/aquarium/feed", wrap(async (req, res) => res.json(await aquarium.feed(req.userId, req.body))));
+  app.all(["/api/aquarium", "/api/aquarium/*path"], wrap(async (_req, res) =>
+    res.status(410).json({ error: "Aquarium has been retired. Use My Space to build your room.", code: "aquarium_retired" }),
+  ));
   app.get("/api/room", wrap(async (req, res) => res.json(await room.summary(req.userId))));
   app.put("/api/room/layout", wrap(async (req, res) => res.json(await room.saveLayout(req.userId, req.body))));
   app.post("/api/room/purchase", wrap(async (req, res) => res.json(await room.purchase(req.userId, req.body))));
@@ -2441,7 +2437,6 @@ export function createApp(options = {}) {
         ...(await getState(req.userId)),
         gamificationData: await gamification.exportData(req.userId),
         roomData: await room.exportData(req.userId),
-        aquariumData: await aquarium.exportData(req.userId),
         wordBloom: await wordBloom.exportData(req.userId),
         skillObservations: await learner.exportData(req.userId),
         speechJobs: (await db.prepare("SELECT * FROM speech_jobs WHERE user_id=? ORDER BY created_at").all(req.userId)).map((row) => ({ ...row, data: JSON.parse(row.data) })),
