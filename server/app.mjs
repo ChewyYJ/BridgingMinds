@@ -216,6 +216,14 @@ export function createApp(options = {}) {
   // Snapshot provider settings once, so changing the environment mid-job cannot
   // mix the reported model, credentials and request parameters. Restart to apply.
   const providerConfig = readProviderConfig(options);
+  const pilotDailyBudgetUsd = options.pilotDailyBudgetUsd ?? Number(process.env.PILOT_DAILY_BUDGET_USD || 0);
+  if (pilotDailyBudgetUsd > 0 && (
+    providerConfig.textModel !== "gpt-6-luna" ||
+    providerConfig.transcriptionModel !== "gpt-transcribe" ||
+    (options.openaiReading?.model || process.env.OPENAI_READING_MODEL || "gpt-audio-1.5") !== "gpt-audio-1.5" ||
+    (process.env.INWORLD_REALTIME_MODEL || "openai/gpt-4o-mini") !== "openai/gpt-4o-mini" ||
+    !["inworld-tts-2", "inworld-tts-2-flash"].includes(process.env.INWORLD_TTS_MODEL || "inworld-tts-2")
+  )) throw new Error("The pilot dollar reservation profile requires the reviewed OpenAI and Inworld models. Review pricing before changing models.");
   const completionTime = () => new Date(options.dailyNow?.() ?? Date.now()).toISOString();
   const gardenNow = () => Number(options.gardenNow?.() ?? Date.now());
   // Constructor-only override for the isolated browser-test server. Production
@@ -281,6 +289,7 @@ export function createApp(options = {}) {
     clock: options.usageClock || Date.now,
     globalVoiceSeconds: Number(process.env.PILOT_DAILY_VOICE_SECONDS || 1200),
     globalTtsCharacters: Number(process.env.PILOT_DAILY_TTS_CHARACTERS || 20000),
+    dailyBudgetUsd: pilotDailyBudgetUsd,
   });
   const usage = createUsageService({
     plans,

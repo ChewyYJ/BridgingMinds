@@ -51,7 +51,12 @@ export function createPlanService({
   clock = Date.now,
   globalVoiceSeconds = 1200,
   globalTtsCharacters = 20000,
+  dailyBudgetUsd = 0,
 } = {}) {
+  const dailyBudgetMicros = Math.round(dailyBudgetUsd * 1e6);
+  if (!Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd < 0 ||
+      !Number.isSafeInteger(dailyBudgetMicros) || (dailyBudgetUsd > 0 && dailyBudgetMicros < 1))
+    throw new TypeError("Daily pilot budget must be a nonnegative USD amount.");
   for (const n of [globalVoiceSeconds, globalTtsCharacters])
     if (!Number.isSafeInteger(n) || n < 1)
       throw new TypeError("Service budgets must be positive integers.");
@@ -98,7 +103,7 @@ export function createPlanService({
   async function charge(
     uid,
     features,
-    { globalVoice = 0, globalTts = 0 } = {},
+    { globalVoice = 0, globalTts = 0, spendMicros = 0 } = {},
   ) {
     if (!enabled) return;
     return transaction(db, async () => {
@@ -113,6 +118,27 @@ export function createPlanService({
           "plan_account_required",
           403,
         );
+      if (dailyBudgetMicros && spendMicros) {
+        // Integer microdollars, shared across accounts and server instances.
+        // Seed from pre-rollout counters so a deploy cannot grant a fresh $2.
+        const budgetKey = `pilot-global:budget-usd-micros:${day}`;
+        if (!(await db.prepare("SELECT count FROM rate_limits WHERE key=?").get(budgetKey))) {
+          const earlier = await db.prepare("SELECT key,count FROM rate_limits WHERE key IN (?,?,?)").all(
+            `provider-day:${day}`, `pilot-global:voice-seconds:${day}`, `pilot-global:tts-characters:${day}`);
+          const previous = Object.fromEntries(earlier.map(r => [r.key, Number(r.count)]));
+          const seed = Math.min(dailyBudgetMicros,
+            (previous[`provider-day:${day}`] || 0) * 250000 +
+            Math.ceil((previous[`pilot-global:voice-seconds:${day}`] || 0) * 1e6 / 240) +
+            (previous[`pilot-global:tts-characters:${day}`] || 0) * 25);
+          await db.prepare("INSERT INTO rate_limits(key,count,window_end) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING")
+            .run(budgetKey, seed, Date.now() + 2 * 86400000);
+        }
+        const reserved = await db.consumeRateLimit(budgetKey, dailyBudgetMicros, 2 * 86400000, spendMicros);
+        if (!reserved.allowed)
+          throw fail(
+            "AI is at its pilot capacity today. Your work is saved; please try again after midnight Singapore time.",
+            "plan_service_capacity", 429, { resetsAt: state.resetsAt });
+      }
       for (const { feature, key = randomUUID(), units = 1 } of features) {
         if (
           !Number.isSafeInteger(units) ||
@@ -192,7 +218,9 @@ export function createPlanService({
         features.push({ feature: "debates", key: sessionId });
       else features.push({ feature: "coaching" });
     }
-    return charge(uid, features);
+    // Conservative admission reservations, not a provider invoice ledger.
+    // No refund on provider failure: a timed-out request may still be billed.
+    return charge(uid, features, { spendMicros: kind === "speech" ? 250000 : kind === "debate_judge" ? 60000 : 20000 });
   }
   async function admitTts(uid, { resourceKey, characters, sample = false }) {
     return charge(
@@ -201,7 +229,7 @@ export function createPlanService({
         ...(sample ? [{ feature: "samples", key: resourceKey }] : []),
         { feature: "ttsCharacters", units: characters },
       ],
-      { globalTts: characters },
+      { globalTts: characters, spendMicros: characters * 25 },
     );
   }
   async function voiceDuration(uid, maximum) {
@@ -216,7 +244,7 @@ export function createPlanService({
         { feature: "debates", key: sid },
         { feature: "voiceSeconds", units: seconds },
       ],
-      { globalVoice: seconds },
+      { globalVoice: seconds, spendMicros: Math.ceil(seconds * 1e6 / 240) },
     );
   }
   return {

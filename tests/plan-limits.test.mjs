@@ -156,3 +156,47 @@ test("shared AI service cap atomically rolls back plan admissions and reserves w
   assert.deepEqual((await plans.snapshot("b")).used, {});
   assert.equal((await plans.snapshot("a")).used.aiRequests, 3);
 });
+
+test('the shared $2 admission budget is atomic across users, survives restart and resets only on the Singapore day',async(t)=>{
+ const {db,time,plans}=await setup(t,{dailyBudgetUsd:2});
+ const attempts=await Promise.allSettled(Array.from({length:20},(_,i)=>plans.admitAI(i%2?'a':'b',{kind:'speech',attemptId:'same-reading'})));
+ assert.equal(attempts.filter(x=>x.status==='fulfilled').length,8);
+ assert.ok(attempts.filter(x=>x.status==='rejected').every(x=>x.reason.code==='plan_service_capacity'));
+ const key=`pilot-global:budget-usd-micros:${serviceDay(time.now).day}`;
+ assert.equal((await db.prepare('SELECT count FROM rate_limits WHERE key=?').get(key)).count,2000000);
+ assert.equal(((await plans.snapshot('a')).used.aiRequests||0)+((await plans.snapshot('b')).used.aiRequests||0),8);
+ const restarted=createPlanService({db,enabled:true,dailyBudgetUsd:2,clock:()=>time.now});
+ await assert.rejects(restarted.admitAI('a',{kind:'speech',attemptId:'same-reading'}),{code:'plan_service_capacity'});
+ time.now+=86400000;
+ await restarted.admitAI('a',{kind:'speech',attemptId:'same-reading'});
+ assert.equal((await restarted.snapshot('a')).used.aiRequests,1);
+});
+
+test('voice, reading and TTS spend the same budget, and a denial rolls back personal quotas',async(t)=>{
+ const {db,time,plans}=await setup(t,{dailyBudgetUsd:2});
+ for(let i=0;i<6;i++)await plans.admitAI('a',{kind:'speech',attemptId:'same-reading'});
+ await plans.admitVoice('b','one-debate',120);
+ await assert.rejects(plans.admitTts('a',{resourceKey:'sample',characters:10,sample:true}),{code:'plan_service_capacity'});
+ assert.equal((await plans.snapshot('a')).used.ttsCharacters||0,0);
+ assert.equal((await plans.snapshot('a')).used.samples||0,0);
+ assert.equal((await db.prepare('SELECT count FROM rate_limits WHERE key=?').get(`pilot-global:budget-usd-micros:${serviceDay(time.now).day}`)).count,2000000);
+});
+
+test('enabling the budget conservatively includes requests from earlier today',async(t)=>{
+ const {db,time,plans}=await setup(t,{dailyBudgetUsd:2});
+ const day=serviceDay(time.now).day;
+ await db.consumeRateLimit(`provider-day:${day}`,40,2*86400000,7);
+ await db.consumeRateLimit(`pilot-global:tts-characters:${day}`,20000,2*86400000,10000);
+ await assert.rejects(plans.admitAI('a',{kind:'speech',attemptId:'new-reading'}),{code:'plan_service_capacity'});
+ assert.equal((await plans.snapshot('a')).used.aiRequests||0,0);
+ assert.equal((await db.prepare('SELECT count FROM rate_limits WHERE key=?').get(`provider-day:${day}`)).count,7);
+});
+
+test('speech, ordinary text, full judging and standalone TTS reserve their configured costs',async(t)=>{
+ const {db,time,plans}=await setup(t,{dailyBudgetUsd:2});
+ await plans.admitAI('a',{kind:'transcription'});
+ await plans.admitAI('a',{kind:'debate_judge'});
+ await plans.admitTts('a',{resourceKey:'sample',characters:100,sample:true});
+ const row=await db.prepare('SELECT count FROM rate_limits WHERE key=?').get(`pilot-global:budget-usd-micros:${serviceDay(time.now).day}`);
+ assert.equal(row.count,20000+60000+2500);
+});

@@ -94,3 +94,30 @@ test("cloud persistence, isolation, concurrency and fencing across two connectio
     await Promise.all([first.close(), second.close()]);
   }
 });
+
+test('cloud dollar reservations cannot exceed $2 under concurrent requests from separate connections', {skip:!enabled,timeout:120000},async()=>{
+ const one=openDatabase({connectionString}),two=openDatabase({connectionString});
+ const uid=randomUUID();let budgetKey;
+ let instant=Date.parse('2500-01-01T00:00:00Z')+(parseInt(uid.slice(0,6),16)%100000)*86400000;
+ try{
+  await Promise.all([one.ready,two.ready]);
+  do{
+   const day=new Date(instant+8*3600000).toISOString().slice(0,10);
+   budgetKey=`pilot-global:budget-usd-micros:${day}`;
+   if(!await one.prepare('SELECT count FROM rate_limits WHERE key=?').get(budgetKey))break;
+   instant+=86400000;
+  }while(true);
+  await one.prepare('INSERT INTO users(id,email,profile,wallet,plots,created_at) VALUES(?,?,?,?,?,?)').run(uid,`${uid}@synthetic.example.test`,'{}','{}','[]',new Date().toISOString());
+  const a=createPlanService({db:one,enabled:true,dailyBudgetUsd:2,clock:()=>instant});
+  const b=createPlanService({db:two,enabled:true,dailyBudgetUsd:2,clock:()=>instant});
+  const requests=await Promise.allSettled(Array.from({length:12},(_,i)=>(i%2?a:b).admitAI(uid,{kind:'speech',attemptId:'same-synthetic-reading'})));
+  assert.equal(requests.filter(r=>r.status==='fulfilled').length,8);
+  assert.ok(requests.filter(r=>r.status==='rejected').every(r=>r.reason.code==='plan_service_capacity'));
+  assert.equal(Number((await one.prepare('SELECT count FROM rate_limits WHERE key=?').get(budgetKey)).count),2000000);
+  assert.equal((await b.snapshot(uid)).used.aiRequests,8);
+ }finally{
+  await one.prepare('DELETE FROM users WHERE id=?').run(uid).catch(()=>{});
+  if(budgetKey)await one.prepare('DELETE FROM rate_limits WHERE key=?').run(budgetKey).catch(()=>{});
+  await Promise.all([one.close(),two.close()]);
+ }
+});

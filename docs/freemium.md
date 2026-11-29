@@ -56,3 +56,13 @@ No public endpoint exposes the waitlist count or other users' details.
 ## Readiness audit and cost estimates
 
 See [the 29 November user-testing audit](testing/user-testing-readiness-2026-11-29.md) for verified flows, the exact admitted workload, pricing calculations and remaining release checks. The audit distinguishes workload quotas from dollar guarantees; live voice requires an independent provider billing safeguard. Transcription now rejects audio over 180 seconds before paid admission, and standalone reading synthesis counts steering characters as well as passage text.
+
+## US$2 daily pilot reservation budget
+
+The approved production setting is `PILOT_DAILY_BUDGET_USD=2`, shared across all users and OpenAI/Inworld actions, resetting at midnight Singapore time. This adds a transactional USD admission ledger in `rate_limits`; existing per-account and shared workload limits remain active.
+
+Before dispatch, reserve $0.25 per reading audio assessment, $0.02 per text/transcription request, $0.06 for a complete multi-call debate judgment, $0.25 per reserved voice minute, and $25 per million standalone TTS characters including steering text. Failed dispatches retain the reservation; successful cached results do not dispatch again. Concurrent requests cannot reserve over $2. Denied actions roll back personal quotas and return the existing saved-work capacity message. Deployment/restart does not reset the ledger; first activation conservatively seeds from earlier shared request/voice/TTS counters for that Singapore day.
+
+These are conservative reservations, **not a reconciled provider invoice or a guaranteed actual $2 billing ceiling**. Inworld live usage, interrupted generations and hangup failures can differ from the estimate. Other applications sharing a provider key are outside this app's ledger. Verify provider-side enforcement and Inworld auto-reload separately. The app fails startup if an enabled budget uses model settings outside the reviewed pricing profile.
+
+Because reservations include a buffer, testers may reach capacity before the providers actually bill $2. The user-facing notice does not promise that upgrading to Pro bypasses shared capacity. Account deletion does not refund shared budget.
