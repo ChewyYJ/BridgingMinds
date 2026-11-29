@@ -31,3 +31,24 @@ The plan policy replaces legacy five-per-week and daily-speaking provider allowa
 Apply `202611290001_plan_limits.sql` before shipping this code. Both new tables have RLS and revoke browser-role access. Account deletion cascades their user-owned rows. Existing sessions, attempts, and recordings are preserved.
 
 Tests cover concurrent admission, restart durability, the Singapore reset boundary, guest blocking, server-owned/expired Pro grants, weighted global budgets, TTS retries, provider dispatch denial, and profile-based upgrade attempts. All provider calls in these tests are offline fixtures.
+
+## Pro waitlist
+
+Home → Explore Pro and Settings show the Pro benefits and a **Join Pro waitlist** button for registered accounts. Guests are prompted to create a free account or sign in. The authenticated `/api/pro/waitlist` endpoint records only the current account ID and its first join timestamp. Repeated or concurrent joins preserve one row and the original timestamp. Joining does not grant Pro, use AI credits, charge a payment, or send email. Users can leave the waitlist; account deletion removes their entry. Their own join timestamp is included in their account export.
+
+Interest is stored in Supabase under `mindgarden.pro_waitlist`, protected by RLS with browser-role access revoked. Apply `202611290002_pro_waitlist.sql` before deploying this feature. In the Supabase SQL Editor, the owner can count active interested accounts:
+
+```sql
+SELECT COUNT(*) AS interested_users FROM mindgarden.pro_waitlist;
+```
+
+To see the registered users and join dates (owner/admin access only):
+
+```sql
+SELECT u.email, w.created_at AS joined_at
+FROM mindgarden.pro_waitlist AS w
+JOIN mindgarden.users AS u ON u.id = w.user_id
+ORDER BY w.created_at DESC;
+```
+
+No public endpoint exposes the waitlist count or other users' details.

@@ -70,6 +70,7 @@ export function createPlanService({
       Date.parse(entitlement.valid_until) > instant
         ? "pro"
         : "free";
+    const waitlist = await db.prepare("SELECT created_at FROM pro_waitlist WHERE user_id=?").get(uid);
     const limits = PLAN_LIMITS[tier];
     const rows = await db
       .prepare(
@@ -83,6 +84,7 @@ export function createPlanService({
       tier,
       enabled,
       accountRequired: !user.email,
+      waitlistJoinedAt: waitlist?.created_at || null,
       resetsAt,
       limits,
       used,

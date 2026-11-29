@@ -145,6 +145,7 @@ export interface JournalEntry {
   createdAt: string;
 }
 export interface PlanAllowance {
+  waitlistJoinedAt?: string | null;
   tier: "free" | "pro";
   enabled: boolean;
   accountRequired: boolean;

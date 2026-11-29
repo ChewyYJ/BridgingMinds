@@ -19,6 +19,7 @@ import { createAudioStorage } from "./audio-storage.mjs";
 import { installAudioRoutes } from "./audio-routes.mjs";
 import { installReadingSpeech } from "./reading-speech-jobs.mjs";
 import { installReadingSample } from "./reading-sample.mjs";
+import { installProWaitlist } from "./pro-waitlist.mjs";
 import { createPlanService } from "./plan-limits.mjs";
 import { createUsageService } from "./usage.mjs";
 import { createDailyWorkoutService } from "./daily-workout.mjs";
@@ -878,6 +879,7 @@ export function createApp(options = {}) {
       ok: true,
     });
   });
+  installProWaitlist({ app, db, wrap, limit });
   app.get("/api/me", async (req, res) =>
     res.json(parse((await getUser(req.userId)).profile)),
   );
