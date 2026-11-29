@@ -80,7 +80,7 @@ export function installReadingSample({
         const saved = await cached(attempt, uid);
         if (saved) return res.json(saved);
         await limit(`reading-sample:${uid}`, 10, 86400000);
-        await plans?.admitTts(uid, { resourceKey: attempt.id, characters: attempt.passage.text.length, sample: true });
+        await plans?.admitTts(uid, { resourceKey: attempt.id, characters: reader.billedCharacters?.(attempt.passage.text) ?? attempt.passage.text.length, sample: true });
         const bytes = await reader.synthesize(attempt.passage.text);
         stored = await audioStorage.put(`${uid}/${aid}`, bytes, "audio/mpeg");
         await db.transaction(async () => {

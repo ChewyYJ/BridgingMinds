@@ -196,3 +196,11 @@ test("offline readiness CLI prints only safe status and refuses any live flag", 
     assert.equal(flag.stdout.includes(fakeKey), false);
   }
 });
+
+test('oversized text prompts are stopped before any paid transport',async(t)=>{
+  let requests=0;
+  t.mock.method(globalThis,'fetch',async()=>{requests++;throw new Error('Must not dispatch');});
+  for(const body of ['x'.repeat(65537),'🌱'.repeat(16385)])
+    await assert.rejects(providerJson('chat/completions',{body},config()),{code:'provider_input_limit',status:413});
+  assert.equal(requests,0);
+});

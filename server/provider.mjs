@@ -141,6 +141,15 @@ export async function providerJson(path, request, config, timeoutMs = 35000) {
       "The provider endpoint is unsupported.",
       503,
     );
+  // Bound the complete text request, including schemas and saved debate
+  // history. Client field limits alone do not bound a multi-turn prompt.
+  if (path === "chat/completions" &&
+      (typeof request.body !== "string" || Buffer.byteLength(request.body, "utf8") > 65536))
+    throw providerError(
+      "provider_input_limit",
+      "This conversation is too long for another AI response. Start a new practice",
+      413,
+    );
   let response;
   try {
     response = await fetch(`https://api.openai.com/v1/${path}`, {

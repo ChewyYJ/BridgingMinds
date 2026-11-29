@@ -248,6 +248,7 @@ test("real native-style AAC upload passes through private reading jobs and actua
       selfReviewConfirmed: true,
     },
   );
+  const xpAfterSelfReview = (await request("/state", token)).xp;
   const job = await request(
     `/read-aloud/attempts/${attempt.id}/speech-assessment`,
     token,
@@ -258,7 +259,7 @@ test("real native-style AAC upload passes through private reading jobs and actua
   assert.equal(completed.status, "completed");
   assert.equal(completed.result.status, "assessed");
   assert.equal(calls, 1);
-  assert.equal((await request("/state", token)).xp, 10);
+  assert.equal((await request("/state", token)).xp, xpAfterSelfReview);
   const { readdir } = await import("node:fs/promises");
   assert.deepEqual(await readdir(join(directory, "scratch")), []);
 });

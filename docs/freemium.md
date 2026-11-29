@@ -52,3 +52,7 @@ ORDER BY w.created_at DESC;
 ```
 
 No public endpoint exposes the waitlist count or other users' details.
+
+## Readiness audit and cost estimates
+
+See [the 29 November user-testing audit](testing/user-testing-readiness-2026-11-29.md) for verified flows, the exact admitted workload, pricing calculations and remaining release checks. The audit distinguishes workload quotas from dollar guarantees; live voice requires an independent provider billing safeguard. Transcription now rejects audio over 180 seconds before paid admission, and standalone reading synthesis counts steering characters as well as passage text.

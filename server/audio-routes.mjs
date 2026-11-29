@@ -5,6 +5,8 @@ import { z } from "zod";
 import { transaction } from "./database.mjs";
 import { providerJson } from "./provider.mjs";
 import { MAX_RECORDING_BYTES, RECORDING_MIME_TYPES } from "./audio-storage.mjs";
+import { decodeSpeechAudio } from "./speech-audio.mjs";
+import { pcmWave } from "./openai-reading.mjs";
 
 export const AUDIO_RETENTION_MS = 30 * 86400000;
 // Supabase upload capabilities last two hours. Keep deletion tombstones longer
@@ -430,26 +432,20 @@ export function installAudioRoutes({
       };
     await requireConsent(uid);
     await limit(`transcribe:${uid}`, 20, 3600000);
-    if (allowAI) await allowAI(uid, "transcription");
-    const ext =
-      audio.mime.includes("mp4") || audio.mime.includes("m4a")
-        ? "m4a"
-        : audio.mime.includes("ogg")
-          ? "ogg"
-          : audio.mime.includes("wav")
-            ? "wav"
-            : audio.mime.includes("mpeg")
-              ? "mp3"
-              : "webm";
     const bytes = await audioStorage.read(audio.path);
+    // File size does not bound compressed audio duration. Decode the actual
+    // bytes before reserving paid capacity, and send only this validated stream
+    // (mono 16 kHz, at most three minutes) to the transcription provider.
+    const { pcm } = await decodeSpeechAudio(bytes, audio.mime);
     await requireConsent(uid);
     await getAudio(aid, uid);
+    if (allowAI) await allowAI(uid, "transcription");
     const form = new FormData();
     form.set("model", providerConfig.transcriptionModel);
     form.set(
       "file",
-      new Blob([bytes], { type: audio.mime }),
-      `recording.${ext}`,
+      new Blob([pcmWave(pcm)], { type: "audio/wav" }),
+      "recording.wav",
     );
     const data = await providerJson(
       "audio/transcriptions",

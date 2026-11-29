@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { MAX_RECORDING_BYTES } from "./audio-storage.mjs";
+import bundledFfmpeg from "ffmpeg-static";
 
 export const PCM_BYTES_PER_SECOND = 32000;
 export const MAX_SPEECH_SECONDS = 180;
@@ -155,7 +156,7 @@ export async function decodeSpeechAudio(
   bytes,
   mime,
   {
-    executable = process.env.FFMPEG_PATH || "ffmpeg",
+    executable = process.env.FFMPEG_PATH || bundledFfmpeg || "ffmpeg",
     timeoutMs = 20000,
     signal,
     temporaryRoot = scratchRoot(),

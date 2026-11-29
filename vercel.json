@@ -9,7 +9,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 300,
-      "includeFiles": "server/certs/**",
+      "includeFiles": "{server/certs/**,node_modules/ffmpeg-static/ffmpeg}",
       "excludeFiles": "{.env*,.vercel/**,data/**,docs/**,tests/**,test-results/**,playwright-report/**}"
     }
   },

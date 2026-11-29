@@ -19,3 +19,13 @@ test('only completed provider transcripts are retained; duplicates and interrupt
  turns=collect({type:'conversation.item.truncated',item_id:'two'});assert.equal(turns.length,1);
  assert.equal(collect({type:'response.output_audio.delta',item_id:'three',delta:'not a transcript'}),null);
 });
+
+test('live budget monitor rejects client model/output escalation while accepting the configured session', async()=>{
+ const {realtimeBudgetViolation}=await import('../server/inworld-realtime.mjs');
+ const c=realtimeConfig({opponent:{name:'Ari'},position:'for',topic:{title:'Trial',context:''}});
+ assert.equal(realtimeBudgetViolation({type:'session.updated',session:c},c),false);
+ for(const session of [{model:'expensive-model'},{max_output_tokens:'inf'},{max_output_tokens:121},{audio:{output:{model:'another-tts'}}}])
+  assert.equal(realtimeBudgetViolation({type:'session.updated',session},c),true);
+ assert.equal(realtimeBudgetViolation({type:'response.done',response:{usage:{output_tokens:121}}},c),true);
+ assert.equal(realtimeBudgetViolation({type:'response.done',response:{usage:{output_tokens:100,llm:{model:c.model}}}},c),false);
+});

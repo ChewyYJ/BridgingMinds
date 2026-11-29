@@ -73,6 +73,7 @@ test("Inworld sample models expressive delivery and validates provider audio", a
   assert.equal(request.headers.Authorization, "Basic private-test-key");
   const body = JSON.parse(request.body);
   assert.match(body.text, /^\[Read aloud with a warm, confident tone/);
+  assert.equal(reader.billedCharacters("A short passage."), body.text.length);
   assert.ok(body.text.endsWith("A short passage."));
   assert.ok(body.text.length <= 2000);
   assert.equal(body.voiceId, "Ashley");

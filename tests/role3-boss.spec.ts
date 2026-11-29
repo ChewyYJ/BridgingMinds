@@ -58,6 +58,7 @@ test("Singapore tournament starts one Chair Lin challenge and preserves its vali
   await expect(page.getByTestId("tournament-lobby")).toBeVisible();
   await expect(page.getByText("Choose a topic", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("start-debate-tournament")).toBeEnabled();
+  await page.getByRole("button", { name: "My record", exact: true }).click();
   await expect(page.getByTestId("match-history-row")).toHaveCount(1);
   await expect(page.getByTestId("match-history-row")).toContainText("Example");
   await page.getByTestId("match-history-row").click();
@@ -67,11 +68,11 @@ test("Singapore tournament starts one Chair Lin challenge and preserves its vali
   await expect(page.getByTestId("debate-performance-report")).toContainText("Schools should offer a student garden");
   await screenshot(page, "example-match-report-mobile");
   await page.goto("/tournament");
-  await expect(page.getByTestId("performance-overview")).toContainText("0");
+  await expect(page.getByTestId("performance-overview")).toHaveCount(0);
 
   await expect(page.getByText("Singapore Civic Cup", { exact: true })).toBeVisible();
   await expect(page.getByTestId("tournament-current-boss")).toContainText("Chair Lin · Boss challenge");
-  await expect(page.getByText("Spin your side · Prepare for 5 minutes · Debate", { exact: true })).toBeVisible();
+  await expect(page.getByText("Draw your side, then reveal your question and prepare for 5 minutes.", { exact: true })).toBeVisible();
   await expect(page.getByText("1. Mina", { exact: true })).toHaveCount(0);
   await screenshot(page, "tournament-lobby-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -80,7 +81,7 @@ test("Singapore tournament starts one Chair Lin challenge and preserves its vali
   await expect(page.getByRole("button", { name: "Read background", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Speaking level", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Rewards", exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("performance-overview")).toContainText("Total debates");
+  await expect(page.getByTestId("performance-overview")).toHaveCount(0);
   const created = page.waitForResponse(response => response.url().endsWith("/api/debate/tournaments") && response.request().method() === "POST");
   await page.getByTestId("start-debate-tournament").click();
   const createdResponse = await created;
@@ -170,6 +171,7 @@ test("Singapore tournament starts one Chair Lin challenge and preserves its vali
   await expect(page.getByTestId("debate-performance-report")).toContainText(answers.opening);
   await screenshot(page, "performance-report-desktop");
   await page.goto("/tournament");
+  await page.getByRole("button", { name: "My record", exact: true }).click();
   for (const width of [375,768,1440]) {
     await page.setViewportSize({width,height:1000});
     await expect(page.getByTestId("performance-overview")).toContainText("100%");
@@ -181,8 +183,7 @@ test("Singapore tournament starts one Chair Lin challenge and preserves its vali
     await route.fulfill({ json: { ...body, sessions: Array.from({length:5}, (_,i) => ({ ...finalSession, id:i ? `fixture-${i}` : finalSession.id })), hasMore:false, nextOffset:null } });
   });
   await page.reload();
-  await expect(page.getByTestId("match-history-row")).toHaveCount(3);
-  await page.getByRole("button", { name:"View All", exact:true }).click();
+  await page.getByRole("button", { name: "My record", exact: true }).click();
   await expect(page.getByTestId("match-history-row")).toHaveCount(5);
   await page.getByTestId("match-history-row").first().click();
   await expect(page.getByTestId("debate-performance-report")).toBeVisible();

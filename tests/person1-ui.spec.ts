@@ -195,6 +195,7 @@ test("daily reference UI: board persistence, recording, feedback tabs, optional 
     .getByRole("button", { name: "Spin & Speak", exact: true })
     .click();
   await expect(page.getByTestId("daily-screen-entry")).toBeVisible();
+  await page.getByRole("button", { name: "Spin the wheel", exact: true }).click();
   await expect(page.getByText("Loading today’s question…")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("01-entry.png") });
   await page
@@ -212,6 +213,7 @@ test("daily reference UI: board persistence, recording, feedback tabs, optional 
   await page.getByRole("button", { name: "Plan your response", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Your ideas", exact: true })).toHaveValue(notes);
   await page.getByRole("button", { name: "Ready to speak", exact: true }).click();
+  await page.getByRole("button", { name: "Show my notes", exact: true }).click();
   await expect(page.getByTestId("speaking-notes")).toContainText("Unequal access");
   await page
     .getByRole("button", { name: "Allow Private Recording", exact: true })

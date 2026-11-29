@@ -3,6 +3,21 @@ import { waitUntil } from "@vercel/functions";
 const fail = (status, message) =>
   Object.assign(new Error(message), { status, code: "debate_realtime" });
 const root = "https://api.inworld.ai";
+// WebRTC clients can patch session settings directly. End a call if the
+// provider reports a more expensive model/output limit than the server chose.
+export function realtimeBudgetViolation(event, config) {
+  const settings = event.session || event.response;
+  if (!settings) return false;
+  const usage = settings.usage;
+  return Boolean(
+    (settings.model && settings.model !== config.model) ||
+    (settings.max_output_tokens !== undefined &&
+      (!Number.isFinite(settings.max_output_tokens) || settings.max_output_tokens > config.max_output_tokens)) ||
+    (settings.audio?.output?.model && settings.audio.output.model !== config.audio.output.model) ||
+    (usage?.llm?.model && usage.llm.model !== config.model) ||
+    (usage?.output_tokens > config.max_output_tokens)
+  );
+}
 export function realtimeConfig(session) {
   return {
     type: "realtime",
@@ -216,7 +231,14 @@ export function installInworldRealtime({
         clearTimeout(timer);
         try {
           await service.realtimeState(uid, sid, "ending");
-          if (callId) await hangup(callId).catch(() => undefined);
+          if (callId) {
+            // A transient hangup failure must not leave the provider running
+            // after the UI has ended. Retries do not create another paid call.
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try { await hangup(callId); break; }
+              catch { if (attempt === 2) console.error("Live voice hangup failed after three attempts."); }
+            }
+          }
           // Let final transcription events drain before making feedback available.
           await new Promise((resolve) => setTimeout(resolve, 1800));
           await queue;
@@ -250,6 +272,7 @@ export function installInworldRealtime({
         ).toISOString();
         await service.realtimeState(uid, sid, "start", { callId, endsAt });
         const collect = realtimeTranscript(callId);
+        let responses = 0;
         socket = new Socket(
           `wss://api.inworld.ai/v1/realtime?call_id=${encodeURIComponent(callId)}`,
           {
@@ -274,6 +297,11 @@ export function installInworldRealtime({
         socket.on("message", (data) => {
           try {
             const event = JSON.parse(data.toString());
+            if (realtimeBudgetViolation(event, config) ||
+                (event.type === "response.created" && ++responses > Math.ceil(callDurationSeconds / 10))) {
+              void stop(true).catch(() => undefined);
+              return;
+            }
             const turns = collect(event);
             if (turns)
               queue = queue

@@ -15,8 +15,12 @@ export function createInworldReader({
     /^[a-zA-Z0-9_-]{1,100}$/.test(voiceId || "") &&
     /^[a-zA-Z0-9_-]{1,100}$/.test(model),
   );
+  const spokenText = (text) => model === "inworld-tts-2"
+    ? `[Read aloud with a warm, confident tone, clear articulation, natural pauses at punctuation and expressive emphasis that suits the meaning.] ${text}`
+    : text;
   return {
     configured,
+    billedCharacters: (text) => spokenText(text).length,
     identity: `inworld:${voiceId}:${model}:expressive-reading-v1`,
     async synthesize(text) {
       if (!configured) throw fail(503, "Sample audio isn’t available yet.");
@@ -35,10 +39,7 @@ export function createInworldReader({
               Accept: "application/json",
             },
             body: JSON.stringify({
-              text:
-                model === "inworld-tts-2"
-                  ? `[Read aloud with a warm, confident tone, clear articulation, natural pauses at punctuation and expressive emphasis that suits the meaning.] ${text}`
-                  : text,
+              text: spokenText(text),
               voiceId,
               modelId: model,
               audioConfig: { audioEncoding: "MP3", speakingRate: 0.95 },

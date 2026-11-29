@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app.mjs";
+import { pcmWave } from "../server/openai-reading.mjs";
 import {
   ASSESSMENT_RESPONSE_FORMAT,
   ASSESSMENT_FAILURE_CODE,
@@ -649,14 +650,12 @@ test("configured transcription sends only an owned recording and preserves it th
     method: "PATCH",
     body: { consent: { recording: true } },
   });
-  const bytes = Buffer.from(
-    "offline synthetic audio fixture, not a microphone recording",
-  );
+  const bytes = pcmWave(Buffer.alloc(32000));
   const upload = await f.request("/audio", {
     token,
     method: "POST",
     raw: bytes,
-    headers: { "Content-Type": "audio/webm" },
+    headers: { "Content-Type": "audio/wav" },
   });
   assert.equal(upload.status, 201);
   const audioId = upload.data.id;
@@ -711,8 +710,8 @@ test("configured transcription sends only an owned recording and preserves it th
     assert.equal(request.body.get("model"), "gpt-transcribe");
     assert.deepEqual([...request.body.keys()].sort(), ["file", "model"]);
     const file = request.body.get("file");
-    assert.equal(file.name, "recording.webm");
-    assert.equal(file.type, "audio/webm");
+    assert.equal(file.name, "recording.wav");
+    assert.equal(file.type, "audio/wav");
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
     return Response.json({ text: answer });
   });
@@ -772,8 +771,8 @@ for (const concurrentAction of [
     const upload = await f.request("/audio", {
       token,
       method: "POST",
-      raw: Buffer.from("offline synthetic recorded speech"),
-      headers: { "Content-Type": "audio/webm" },
+      raw: pcmWave(Buffer.alloc(32000)),
+      headers: { "Content-Type": "audio/wav" },
     });
     assert.equal(upload.status, 201);
     const attempt = await f.attempt(token, await f.session(token), {
@@ -986,4 +985,37 @@ test("quote-only feedback derives exact spans, logs only safe failure reasons, a
   assert.equal(f.requests.length, 2);
   assert.deepEqual((await f.request("/state", { token })).data.wallet, after);
   assert.equal(f.database().prepare("SELECT COUNT(*) n FROM coin_ledger WHERE activity_type='read_reflect' AND coins_delta>0").get().n, 1);
+});
+
+test('transcription decodes before spending: disguised overlong/invalid media cannot reach the provider or consume a plan allowance', async(t)=>{
+  const f=await fixture(t,{enforcePlanLimits:true});
+  let token=await f.guest();
+  const registered=await f.request('/auth/register',{token,method:'POST',body:{email:'duration-bound@example.test',password:'offline-fixture-password'}});
+  assert.equal(registered.status,200);token=registered.data.token;
+  await f.request('/me',{token,method:'PATCH',body:{consent:{recording:true}}});
+  const valid=pcmWave(Buffer.alloc(180*32000));
+  const overlong=Buffer.concat([valid,Buffer.alloc(32000)]);
+  overlong.writeUInt32LE(overlong.length-8,4);overlong.writeUInt32LE(overlong.length-44,40);
+  for(const bytes of [overlong,Buffer.from('not a WAV despite its content type')]){
+    const uploaded=await f.request('/audio',{token,method:'POST',raw:bytes,headers:{'Content-Type':'audio/wav'}});
+    assert.equal(uploaded.status,201);
+    const denied=await f.request(`/audio/${uploaded.data.id}/transcribe`,{token,method:'POST',body:{}});
+    assert.equal(denied.status,422);
+  }
+  assert.equal(f.requests.length,0);
+  let state=(await f.request('/state',{token})).data;
+  assert.equal(state.plan.remaining.transcriptions,3);
+  assert.equal(state.plan.remaining.aiRequests,12);
+  const uploaded=await f.request('/audio',{token,method:'POST',raw:valid,headers:{'Content-Type':'audio/wav'}});
+  f.respond(async request=>{
+    assert.equal(request.url,transcriptionUrl);
+    const sent=Buffer.from(await request.body.get('file').arrayBuffer());
+    assert.deepEqual(sent,valid);
+    return Response.json({text:'A bounded synthetic transcript.'});
+  });
+  const admitted=await f.request(`/audio/${uploaded.data.id}/transcribe`,{token,method:'POST',body:{}});
+  assert.equal(admitted.status,200);assert.equal(f.requests.length,1);
+  state=(await f.request('/state',{token})).data;
+  assert.equal(state.plan.remaining.transcriptions,2);
+  assert.equal(state.plan.remaining.aiRequests,11);
 });
