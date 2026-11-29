@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { openDatabase, transaction } from "../server/database.mjs";
 import { createUsageService } from "../server/usage.mjs";
+import { createPlanService } from "../server/plan-limits.mjs";
 
 // Opt-in only. These checks create and remove their own synthetic IDs in an
 // already-migrated project; they never import or inspect local learner data.
@@ -50,6 +51,20 @@ test("cloud persistence, isolation, concurrency and fencing across two connectio
 
     const limits = await Promise.all(Array.from({ length: 10 }, (_, index) => (index % 2 ? first : second).consumeRateLimit(prefix, 5, 60000)));
     assert.equal(limits.filter((result) => result.allowed).length, 5);
+
+    // Real PostgreSQL row locks must enforce the plan across app instances,
+    // rolling back request units when a concurrent feedback reservation fails.
+    await first.prepare("UPDATE users SET email=? WHERE id=?").run(`${uid}@synthetic.example.test`, uid);
+    const planOptions = { enabled: true, clock: () => Date.parse("2001-01-01T00:00:00Z") };
+    const planOne = createPlanService({ db: first, ...planOptions });
+    const planTwo = createPlanService({ db: second, ...planOptions });
+    const planReservations = await Promise.allSettled(Array.from({ length: 6 }, (_, index) =>
+      (index % 2 ? planOne : planTwo).admitAI(uid, { kind: "evaluation", attemptId: `${prefix}:${index}` })));
+    assert.equal(planReservations.filter(r => r.status === "fulfilled").length, 2);
+    assert.ok(planReservations.filter(r => r.status === "rejected").every(r => r.reason.code === "plan_limit"));
+    const planState = await planTwo.snapshot(uid);
+    assert.equal(planState.remaining.feedback, 0);
+    assert.equal(planState.used.aiRequests, 2);
 
     await first.prepare("INSERT INTO sessions(id,user_id,mode,data,created_at) VALUES(?,?,?,?,?)").run(sid, uid, "spin_speak", "{}", createdAt);
     await first.prepare("INSERT INTO practice_usage(user_id,session_id,week_start,created_at) VALUES(?,?,?,?)").run(uid, sid, "2026-10-26", createdAt);

@@ -1,10 +1,12 @@
 # User-testing readiness — 29 November 2026
 
-Status: suitable for a small supervised pilot after this build is deployed and voice/billing checks below are completed. This is not a guarantee of a fixed maximum invoice or a native iOS/Android certification.
+Status: the hardened build is deployed. Core web flows passed; use a small supervised pilot and complete the voice/billing checks below before a wider release. This is not a guarantee of a fixed maximum invoice or a native iOS/Android certification.
 
 ## Verification and changes
 
 - API regression suite: 461 tests, 458 passed, 3 optional checks skipped, no failures. Covers authentication/ownership, consent, deletion/export, private recordings, daily practice, coaching, reading, debate/judging, rewards, per-account quotas, concurrent admission, Singapore reset, expired Pro grants, shared capacity, guest blocking and waitlist privacy/idempotency.
+- Two opt-in live Supabase checks passed separately: private direct upload/owner playback/account deletion, and concurrent persistence/row locking across two database connections. The latter now also proves that six competing practice requests admit only two and roll back denied request units. Synthetic records were cleaned up.
+- Production smoke: both published domains returned HTTP 200 with valid OpenAI configuration and Supabase storage. The deployed decoder rejected a 181-second, 41,253-byte Ogg recording with HTTP 422; AI request usage stayed zero and all three transcription allowances remained. Synthetic production accounts/objects were deleted. Production model names and the shared 40-unit cap were verified.
 - Real media suite: all 8 passed. Actual WebM/Opus, Ogg/Opus, MP3, fragmented AAC/MP4, ordinary M4A and stereo WAV decode successfully. Corrupt and overlong compressed media are rejected. A real AAC upload passes through private reading jobs without additional XP.
 - Browser: 11 checks passed across the three current pilot flows, seven room flows and one tournament flow. Tournament covers preparation persistence, automatic voice end, server judging, rewards without duplicate credit, history and reports. Also covers topic wheel including failure recovery; daily planning/recording/processing/feedback/rewards; exhausted Free allowance and persisted Pro waitlist; all 7 room flows including mobile/touch, stale drafts, purchases, sign-out and account deletion. These use synthetic accounts and offline providers.
 - Browser test expectations were updated for the current wheel step, collapsed speaking notes and debate record navigation; old labels did not represent application failures.
